@@ -3,7 +3,7 @@
 let configSession=null, configOrigin='';
 const firmTabs=[['identity','Данные предприятия'],['coordinates','Координаты на карте'],['access','Доступ']];
 const accountTabs=[['profile','Личные данные'],['preferences','Интерфейс'],['security','Безопасность']];
-const firmIcons={identity:'firm',coordinates:'locate',access:'user'};
+const settingIcons={identity:'firm',coordinates:'locate',access:'user',profile:'user',preferences:'sliders',security:'settings'};
 const canManageFirm=f=>f?.role===3&&!f.scope;
 const roleChoices=roles.map((n,i)=>[i,n]);
 const hasCoordinates=f=>Number.isFinite(f.lat)&&Number.isFinite(f.lon)&&Math.abs(f.lat)<=90&&Math.abs(f.lon)<=180;
@@ -39,7 +39,7 @@ function configPage(target){
   const tabTitle=tabs.find(([k])=>k===s.tab)?.[1]||'Настройки';
   const body=s.kind==='asset'?assetSettings(s.f,s.a,s.tab,s.focus):s.kind==='firm'?firmConfigBody(s):accountConfigBody(s);
   const point=s.kind==='asset'&&s.focus?draftPoints.find(p=>p.id===s.focus):null;
-  return '<div class="configurator'+(s.kind==='firm'?' firm-config':'')+'"><header class="config-top"><div><small>WEB Monitor</small><h1>'+esc(title)+'</h1>'+(point?'<small>Точка: '+esc(point.name||'Новая точка')+'</small>':'')+'</div><div class="row">'+run('Сохранить',()=>saveConfig(),'primary')+run('× Закрыть',()=>requestConfigClose(),'config-close')+'</div></header><div class="config-layout"><nav class="setting-nav" aria-label="Разделы настроек">'+tabs.map(([k,n])=>run(n,()=>switchConfigTab(k),k===s.tab?'active':'',s.kind==='firm'?firmIcons[k]:'')).join('')+'</nav><div class="setting-select">'+select('Раздел настроек','config-tab',tabs,s.tab)+'</div><main class="config-main"><form id="config-form" class="panel stack" data-tab="'+s.tab+'" novalidate><h2>'+esc(tabTitle)+'</h2>'+body+'</form></main></div></div>';
+  return '<div class="configurator'+(s.kind==='asset'?'':' settings-config')+'"><header class="config-top"><div><small>WEB Monitor</small><h1>'+esc(title)+'</h1>'+(point?'<small>Точка: '+esc(point.name||'Новая точка')+'</small>':'')+'</div><div class="row">'+run('Сохранить',()=>saveConfig(),'primary')+run('× Закрыть',()=>requestConfigClose(),'config-close')+'</div></header><div class="config-layout"><nav class="setting-nav" aria-label="Разделы настроек">'+tabs.map(([k,n])=>run(n,()=>switchConfigTab(k),k===s.tab?'active':'',s.kind==='asset'?'':settingIcons[k])).join('')+'</nav><div class="setting-select">'+select('Раздел настроек','config-tab',tabs,s.tab)+'</div><main class="config-main"><form id="config-form" class="panel stack" data-tab="'+s.tab+'" novalidate><h2>'+esc(tabTitle)+'</h2>'+body+'</form></main></div></div>';
 }
 function firmConfigBody(s){
   const f=s.f,admin=canManageFirm(f);
@@ -47,7 +47,7 @@ function firmConfigBody(s){
     const logo=(safeLogo(s.logo)?'<img class="logo-preview" src="'+esc(s.logo)+'" alt="Логотип">':'<span class="logo-preview logo-placeholder" aria-hidden="true">'+uiIcon('firm')+'</span>');
     const fields=field('Полное наименование','fullName',f.fullName,'maxlength="160"')+
       field('Сокращённое название','name',f.name,'required maxlength="80"')+
-      '<div class="firm-setting-row"><span id="firm-logo-label">Логотип</span><div class="firm-logo-editor">'+logo+
+      '<div class="settings-row"><span id="firm-logo-label">Логотип</span><div class="firm-logo-editor">'+logo+
       '<div class="stack"><input id="logo-upload" type="file" aria-labelledby="firm-logo-label" aria-describedby="firm-logo-help" accept="image/png,image/jpeg,image/webp,image/gif">'+
       '<small id="firm-logo-help">Демо-изображение до 512 КБ</small>'+
       (s.logo?run('Удалить логотип',()=>{captureConfig();s.logo='';dirty=true;render()}):'')+'</div></div></div>'+
@@ -56,8 +56,8 @@ function firmConfigBody(s){
       field('Электронная почта для официальной связи','email',f.email,'type="email" maxlength="160"')+
       select('Демо-канал','channels',[['Журнал','Журнал'],['Журнал + макет почты','Журнал + макет почты']],f.channels);
     const hint=admin?'Используйте только вымышленные данные.':'Редактирование доступно администратору предприятия.';
-    return '<p class="notice">'+hint+'</p><fieldset class="firm-setting-group"'+(admin?'':' disabled')+'>'+fields+'</fieldset>'+
-      (admin?'<div class="firm-delete">'+run('Удалить предприятие',()=>requestFirmDeletion(s),'destructive')+'</div>':'');
+    return '<p class="notice">'+hint+'</p><fieldset class="settings-group"'+(admin?'':' disabled')+'>'+fields+'</fieldset>'+
+      (admin?'<div class="settings-actions">'+run('Удалить предприятие',()=>requestFirmDeletion(s),'destructive')+'</div>':'');
   }
   if(s.tab==='coordinates'){
     if(!admin)return empty('Точные координаты доступны администратору предприятия в демонстрации.');
@@ -71,7 +71,7 @@ function firmConfigBody(s){
       '<div class="row geo-picker-actions"><button type="button" id="coordinate-center">Поставить в центре карты</button><button type="button" id="clear-coordinates">Убрать маркер</button><span id="coordinate-message" role="status"></span></div>';
 
   }
-  const demo=currentAccountId!==ownerAccountId?'':'<details class="firm-disclosure firm-demo"'+(s.demoExpanded?' open':'')+'><summary><strong>Демонстрация прав</strong><span class="firm-chevron" aria-hidden="true"></span></summary><div class="firm-setting-group"><p class="notice">Режим просмотра в демо.</p>'+select('Демо-роль','simRole',roleChoices,s.simRole)+select('Демо-область','simScope',scopeChoices(f,s.simScope),s.simScope)+'</div></details>';
+  const demo=currentAccountId!==ownerAccountId?'':'<details class="firm-disclosure firm-demo"'+(s.demoExpanded?' open':'')+'><summary><strong>Демонстрация прав</strong><span class="firm-chevron" aria-hidden="true"></span></summary><div class="settings-group"><p class="notice">Режим просмотра в демо.</p>'+select('Демо-роль','simRole',roleChoices,s.simRole)+select('Демо-область','simScope',scopeChoices(f,s.simScope),s.simScope)+'</div></details>';
   if(!admin)return '<p class="notice">Управление доступом доступно администратору предприятия.</p>'+demo;
   return membershipsView(s)+'<div class="row invite-row">'+field('Email для приглашения','inviteEmail',s.inviteEmail||'','type="email" maxlength="160" placeholder="user@example.invalid"')+run('Пригласить',()=>inviteAccount(),'primary')+'</div><p class="notice">В демо приглашения сохраняются локально. Письма не отправляются.</p>'+demo;
 }
@@ -99,7 +99,7 @@ function membershipsView(s){
     const key=m.accountId,owner=key===ownerAccountId;
     const fullName=[a.firstName,a.lastName].filter(Boolean).join(' ')||a.email||'Аккаунт';
     const initials=[a.firstName,a.lastName].filter(Boolean).map(n=>Array.from(n.trim())[0]||'').join('').toLocaleUpperCase();
-    const readonly=(label,value)=>'<div class="firm-setting-row"><span>'+label+'</span><span>'+esc(value||'—')+'</span></div>';
+    const readonly=(label,value)=>'<div class="settings-row"><span>'+label+'</span><span>'+esc(value||'—')+'</span></div>';
     const remove=owner||key===currentAccountId?'':run('Удалить доступ',()=>{
       confirmAction('Удалить доступ для «'+fullName+'»?',
         'Связь с предприятием будет удалена после сохранения настроек. Личный аккаунт сохранится.',
@@ -115,7 +115,7 @@ function membershipsView(s){
       '<summary><span class="membership-avatar" aria-hidden="true">'+(initials?esc(initials):uiIcon('user'))+'</span>'+
       '<strong class="membership-name">'+esc(fullName)+'</strong>'+
       '<span class="membership-role">'+esc(roles[m.role]||'—')+'</span><span class="firm-chevron" aria-hidden="true"></span></summary>'+
-      '<div class="firm-setting-group membership-body">'+
+      '<div class="settings-group membership-body">'+
       (m.pending?'<p class="notice">Приглашение ожидает принятия</p>':'')+
       readonly('Телефон',a.phone)+readonly('Электронная почта',a.email)+field('Должность','pos-'+esc(key),m.position,'maxlength="80"')+
       (owner?readonly('Область доступа','Всё предприятие'):
@@ -126,9 +126,9 @@ function membershipsView(s){
 }
 function accountConfigBody(s){
   const a=s.accounts.find(a=>a.id===currentAccountId);
-  if(s.tab==='profile')return '<p class="notice">Личные данные демо-аккаунта. Используйте вымышленные сведения.</p>'+field('Имя','firstName',a.firstName,'required maxlength="80"')+field('Фамилия','lastName',a.lastName,'maxlength="80"')+field('Телефон','phone',a.phone,'type="tel" maxlength="40"')+field('Электронная почта','email',a.email,'type="email" maxlength="160"');
-  if(s.tab==='preferences')return select('Тема','theme',[['light','Светлая'],['dark','Тёмная'],['system','Как в системе']],data.preferences.theme)+select('Язык','language',[['ru','Русский']],'ru');
-  return '<p>Вход и доступ в прототипе работают в демонстрационном режиме. Реальная авторизация и восстановление пароля не подключены.</p>'+run('Сбросить демоданные',()=>confirmAction('Сбросить демоданные?','Локальные изменения во всех предприятиях будут заменены исходным набором.',()=>{const next=initialState();next.preferences=structuredClone(data.preferences);put(DATA_KEY,JSON.stringify(next));data=next;notice='Демоданные сброшены';finishConfig('enterprises')},'Сбросить'),'destructive');
+  if(s.tab==='profile')return '<p class="notice">Личные данные демо-аккаунта. Используйте вымышленные сведения.</p><div class="settings-group">'+field('Имя','firstName',a.firstName,'required maxlength="80"')+field('Фамилия','lastName',a.lastName,'maxlength="80"')+field('Телефон','phone',a.phone,'type="tel" maxlength="40"')+field('Электронная почта','email',a.email,'type="email" maxlength="160"')+'</div>';
+  if(s.tab==='preferences')return '<div class="settings-group">'+select('Тема','theme',[['light','Светлая'],['dark','Тёмная'],['system','Как в системе']],data.preferences.theme)+select('Язык','language',[['ru','Русский']],'ru')+'</div>';
+  return '<p class="notice">Вход и доступ в прототипе работают в демонстрационном режиме. Реальная авторизация и восстановление пароля не подключены.</p><div class="settings-actions">'+run('Сбросить демоданные',()=>confirmAction('Сбросить демоданные?','Локальные изменения во всех предприятиях будут заменены исходным набором.',()=>{const next=initialState();next.preferences=structuredClone(data.preferences);put(DATA_KEY,JSON.stringify(next));data=next;notice='Демоданные сброшены';finishConfig('enterprises')},'Сбросить'),'destructive')+'</div>';
 }
 function captureConfig(){
   const s=configSession,form=document.querySelector('#config-form');

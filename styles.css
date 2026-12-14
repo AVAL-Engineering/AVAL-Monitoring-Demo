@@ -818,36 +818,36 @@ html,.workspace>main,.workspace>.sidebar,.sidebar-tree,.config-main,.setting-nav
   ::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--muted) 52%,transparent)}
 }
 
-/* Enterprise settings use one consistent control column. */
-.firm-config .setting-nav button{border-color:transparent;background:transparent;color:var(--muted);gap:10px}
-.firm-config .setting-nav button:hover,.firm-config .setting-nav button.active{background:var(--soft);color:var(--accent)}
-.firm-config .setting-nav button.active{border-color:var(--line)}
-.firm-config .setting-nav button svg{flex-shrink:0}
-.firm-config .config-main>form{width:min(100%,780px);margin-inline:auto;grid-template-columns:minmax(0,1fr)}
-.firm-config .config-main>form>.label{max-width:none}
-.firm-config .firm-setting-group{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
-.firm-config :is(.firm-setting-group>.label,.firm-setting-row){
+/* Enterprise and account settings share a single control column. */
+.settings-config .setting-nav button{border-color:transparent;background:transparent;color:var(--muted);gap:10px}
+.settings-config .setting-nav button:hover,.settings-config .setting-nav button.active{background:var(--soft);color:var(--accent)}
+.settings-config .setting-nav button.active{border-color:var(--line)}
+.settings-config .setting-nav button svg{flex-shrink:0}
+.settings-config .config-main>form{width:min(100%,780px);margin-inline:auto;grid-template-columns:minmax(0,1fr)}
+.settings-config .config-main>form>.label{max-width:none}
+.settings-config .settings-group{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.settings-config :is(.settings-group>.label,.settings-row){
   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:center;
   gap:8px 18px;min-height:56px;padding:10px 16px;overflow-wrap:anywhere
 }
-.firm-setting-group>*+*{border-top:1px solid var(--line)}
-.firm-setting-group>:is(.notice,.membership-actions){padding:12px 16px}
+.settings-group>*+*{border-top:1px solid var(--line)}
+.settings-group>:is(.notice,.membership-actions){padding:12px 16px}
 .firm-logo-editor{display:flex;align-items:flex-start;gap:10px;min-width:0}
 .firm-logo-editor .logo-preview{width:36px;height:36px;flex:none;border-radius:7px;object-fit:contain}
 .firm-logo-editor .stack{flex:1;min-width:0;gap:6px;justify-items:start}
 .firm-logo-editor input[type=file]{padding:7px;font-size:12px}
 .firm-logo-editor button{min-height:32px;padding:5px 10px}
-.firm-delete{display:flex;padding-top:14px;border-top:1px solid var(--line)}
-.firm-config .invite-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end}
-.firm-config .invite-row+p{margin-top:-10px}
-.firm-memberships,.firm-config .firm-disclosure{border:1px solid var(--line);border-radius:var(--radius)}
+.settings-actions{display:flex;padding-top:14px;border-top:1px solid var(--line)}
+.settings-config .invite-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.settings-config .invite-row+p{margin-top:-10px}
+.firm-memberships,.settings-config .firm-disclosure{border:1px solid var(--line);border-radius:var(--radius)}
 .firm-memberships>.firm-disclosure{border:0}
 .firm-memberships>.firm-disclosure+.firm-disclosure{border-top:1px solid var(--line);border-top-left-radius:0;border-top-right-radius:0}
 .firm-disclosure>summary{display:grid;align-items:center;gap:12px;padding:11px 16px;min-height:54px;list-style:none;border-radius:inherit}
 .firm-disclosure>summary::-webkit-details-marker{display:none}
 .firm-disclosure>summary:hover,.firm-disclosure[open]>summary{background:var(--soft)}
 .firm-disclosure>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.firm-disclosure .firm-setting-group{border:0;border-radius:0;border-top:1px solid var(--line);background:transparent}
+.firm-disclosure .settings-group{border:0;border-radius:0;border-top:1px solid var(--line);background:transparent}
 .membership-card>summary{grid-template-columns:34px minmax(0,1fr) minmax(0,auto) 12px}
 .membership-avatar{width:34px;height:34px;display:grid;place-items:center;background:var(--soft);color:var(--accent);border-radius:50%;font-size:12px;font-weight:650}
 .membership-name,.membership-role{min-width:0;overflow-wrap:anywhere}
@@ -856,8 +856,8 @@ html,.workspace>main,.workspace>.sidebar,.sidebar-tree,.config-main,.setting-nav
 .firm-chevron{width:8px;height:8px;border-right:1.5px solid;border-bottom:1.5px solid;color:var(--muted);transform:rotate(45deg)}
 .firm-disclosure[open]>summary .firm-chevron{transform:rotate(225deg)}
 @media(max-width:540px){
-  .firm-config :is(.firm-setting-group>.label,.firm-setting-row){grid-template-columns:minmax(0,1fr);padding-inline:12px}
-  .firm-config .firm-disclosure>summary{gap:8px;padding-inline:10px}
-  .firm-config .membership-card>summary{grid-template-columns:28px minmax(0,1fr) minmax(0,auto) 8px}
+  .settings-config :is(.settings-group>.label,.settings-row){grid-template-columns:minmax(0,1fr);padding-inline:12px}
+  .settings-config .firm-disclosure>summary{gap:8px;padding-inline:10px}
+  .settings-config .membership-card>summary{grid-template-columns:28px minmax(0,1fr) minmax(0,auto) 8px}
   .membership-avatar{width:28px;height:28px}
 }
