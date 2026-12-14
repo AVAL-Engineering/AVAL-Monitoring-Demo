@@ -137,12 +137,6 @@ dialog [role=alert]:empty,#range-error:empty{display:none}
 .logo-placeholder{display:grid;place-items:center;font-size:28px;color:var(--accent)}
 .coordinate-map{width:100%;display:block;min-height:220px;max-height:340px;aspect-ratio:2.2;padding:0;cursor:crosshair}
 .coordinate-map .map-pin{pointer-events:none;position:absolute;background:var(--surface);border:1px solid var(--accent);padding:8px}
-.membership-table table{min-width:1150px}
-.membership-table td,.membership-table th{text-align:left;vertical-align:top;white-space:normal}
-.membership-table input,.membership-table select{min-width:120px}
-.membership-table .label{font-size:0}
-.invite-row{align-items:end}
-.invite-row .label{flex:1;min-width:180px}
 @media(min-width:701px){
   .workspace{height:100dvh;min-height:0;overflow:hidden}
   .workspace>.sidebar{min-height:0;height:100dvh;overflow-y:auto}
@@ -159,7 +153,6 @@ dialog [role=alert]:empty,#range-error:empty{display:none}
   .equipment-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))}
   .equipment-card{max-width:340px}
   .coordinate-map{min-height:220px}
-  .membership-card summary{font-weight:600;overflow-wrap:anywhere}
 }
 
 /* Temporary static map artwork; preserve the complete image and its attribution. */
@@ -278,9 +271,7 @@ body{font-size:14px}
 .config-main>form>.coordinate-map{max-width:740px}
 .config-main>form>#clear-coordinates{justify-self:start}
 .config-main>form>.destructive{justify-self:start}
-.config-main .point-table,.config-main .thresholds,.config-main .membership-table{max-width:100%;min-width:0}
-.config-main .invite-row{max-width:740px}
-.config-main .invite-row .label{max-width:450px}
+.config-main .point-table,.config-main .thresholds{max-width:100%;min-width:0}
 @media(min-width:701px) and (max-width:1040px){
   .workspace main{padding:18px 18px}
 }
@@ -466,7 +457,7 @@ body{font-size:14px}
 }
 
 /* Visually hidden cell labels must not shrink their form controls. */
-:is(.point-table,.thresholds,.membership-table) .label :is(input,select){font-size:14px}
+:is(.point-table,.thresholds) .label :is(input,select){font-size:14px}
 
 .workspace-address{container:workspace-address / inline-size}
 .address-trail .address-overflow,.address-trail .address-overflow+.address-chevron{display:none}
@@ -825,4 +816,48 @@ html,.workspace>main,.workspace>.sidebar,.sidebar-tree,.config-main,.setting-nav
   ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
   ::-webkit-scrollbar-thumb{border-radius:6px;background:var(--scroll-thumb)}
   ::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--muted) 52%,transparent)}
+}
+
+/* Enterprise settings use one consistent control column. */
+.firm-config .setting-nav button{border-color:transparent;background:transparent;color:var(--muted);gap:10px}
+.firm-config .setting-nav button:hover,.firm-config .setting-nav button.active{background:var(--soft);color:var(--accent)}
+.firm-config .setting-nav button.active{border-color:var(--line)}
+.firm-config .setting-nav button svg{flex-shrink:0}
+.firm-config .config-main>form{width:min(100%,780px);margin-inline:auto;grid-template-columns:minmax(0,1fr)}
+.firm-config .config-main>form>.label{max-width:none}
+.firm-config .firm-setting-group{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.firm-config :is(.firm-setting-group>.label,.firm-setting-row){
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:center;
+  gap:8px 18px;min-height:56px;padding:10px 16px;overflow-wrap:anywhere
+}
+.firm-setting-group>*+*{border-top:1px solid var(--line)}
+.firm-setting-group>:is(.notice,.membership-actions){padding:12px 16px}
+.firm-logo-editor{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.firm-logo-editor .logo-preview{width:36px;height:36px;flex:none;border-radius:7px;object-fit:contain}
+.firm-logo-editor .stack{flex:1;min-width:0;gap:6px;justify-items:start}
+.firm-logo-editor input[type=file]{padding:7px;font-size:12px}
+.firm-logo-editor button{min-height:32px;padding:5px 10px}
+.firm-delete{display:flex;padding-top:14px;border-top:1px solid var(--line)}
+.firm-config .invite-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.firm-config .invite-row+p{margin-top:-10px}
+.firm-memberships,.firm-config .firm-disclosure{border:1px solid var(--line);border-radius:var(--radius)}
+.firm-memberships>.firm-disclosure{border:0}
+.firm-memberships>.firm-disclosure+.firm-disclosure{border-top:1px solid var(--line);border-top-left-radius:0;border-top-right-radius:0}
+.firm-disclosure>summary{display:grid;align-items:center;gap:12px;padding:11px 16px;min-height:54px;list-style:none;border-radius:inherit}
+.firm-disclosure>summary::-webkit-details-marker{display:none}
+.firm-disclosure>summary:hover,.firm-disclosure[open]>summary{background:var(--soft)}
+.firm-disclosure>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.firm-disclosure .firm-setting-group{border:0;border-radius:0;border-top:1px solid var(--line);background:transparent}
+.membership-card>summary{grid-template-columns:34px minmax(0,1fr) minmax(0,auto) 12px}
+.membership-avatar{width:34px;height:34px;display:grid;place-items:center;background:var(--soft);color:var(--accent);border-radius:50%;font-size:12px;font-weight:650}
+.membership-name,.membership-role{min-width:0;overflow-wrap:anywhere}
+.membership-role{color:var(--muted);font-size:12px}
+.firm-demo>summary{grid-template-columns:minmax(0,1fr) 12px}
+.firm-chevron{width:8px;height:8px;border-right:1.5px solid;border-bottom:1.5px solid;color:var(--muted);transform:rotate(45deg)}
+.firm-disclosure[open]>summary .firm-chevron{transform:rotate(225deg)}
+@media(max-width:540px){
+  .firm-config :is(.firm-setting-group>.label,.firm-setting-row){grid-template-columns:minmax(0,1fr);padding-inline:12px}
+  .firm-config .firm-disclosure>summary{gap:8px;padding-inline:10px}
+  .firm-config .membership-card>summary{grid-template-columns:28px minmax(0,1fr) minmax(0,auto) 8px}
+  .membership-avatar{width:28px;height:28px}
 }
