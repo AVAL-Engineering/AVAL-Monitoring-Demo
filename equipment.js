@@ -286,7 +286,7 @@ function deleteFolder(f,folder) {
       const destination=folder.parent?routeFor(f,'equipment','folder',folder.parent):routeFor(f,'equipment');
       history.replaceState(null,'','#'+destination);
     }
-    notice='Сохранено в этом браузере';
+    notice='';
     render();
   });
 }

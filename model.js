@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '0.7';
+const VERSION = '0.7.2';
 const DATA_KEY = 'web-monitor-demo-v2';
 const uid = () => crypto.randomUUID();
 const pref = (key, fallback) => {
@@ -8,7 +8,7 @@ const pref = (key, fallback) => {
 const put = (key, value) => localStorage.setItem(key, value);
 const statuses = {
   ok: ['●','Норма','ok'], warn: ['▲','Предупреждение','warn'],
-  alarm: ['◆','Авария','danger'], missing: ['○','Нет данных','dim'], error: ['×','Ошибка измерения','warn']
+  alarm: ['◆','Авария','danger'], missing: ['○','Нет данных','dim'], error: ['×','Ошибка измерения','measurement-error']
 };
 const roles = ['Просмотр','Инженер','Обслуживание','Администратор'];
 const priority = ['alarm','error','warn','missing','ok'];
@@ -34,8 +34,12 @@ function pointState(f,p) {
   if (!device || device.link==='offline' || !p.history) return 'missing';
   return p.state;
 }
+function worstTechnicalState(states) {
+  const available = new Set(states);
+  return priority.find(state=>available.has(state));
+}
 function assetState(f,a) {
-  return priority.find(state=>a.points.some(p=>pointState(f,p)===state)) || 'missing';
+  return worstTechnicalState(a.points.map(p=>pointState(f,p))) || 'missing';
 }
 function scopedEvents(f) {
   const ids = new Set(visibleAssets(f).map(a=>a.id));

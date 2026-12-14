@@ -19,6 +19,8 @@ function companyMapMarkup() {
     '<div class="company-map-info" hidden></div><p class="geo-status" role="status"></p>'+geoAttribution()+'</section>';
 }
 
+const pinOutline = 'M18 3C10.27 3 4 9.27 4 17c0 8 6.9 18.5 14 26 7.1-7.5 14-18 14-26C32 9.27 25.73 3 18 3Z';
+const pinShape = '<svg class="geo-pin-shape" viewBox="0 0 36 43" aria-hidden="true"><path class="geo-pin-halo" d="'+pinOutline+'"/><path class="geo-pin-body" d="'+pinOutline+'"/></svg>';
 let rememberedCompanyCamera;
 
 function bindCompanyMap(onSelect) {
@@ -53,7 +55,8 @@ function bindCompanyMap(onSelect) {
       const element=map.markers.get(group.key)?.getElement();
       if(!element||!map.map)continue;
       const point=map.map.project(group.coords);
-      const reachable=visible&&point.x>=rect.left&&point.x<=rect.right&&point.y>=rect.top&&point.y<=rect.bottom;
+      const markerY = point.y - (group.firms.length===1 ? 25 : 0);
+      const reachable=visible&&point.x>=rect.left&&point.x<=rect.right&&markerY>=rect.top&&markerY<=rect.bottom;
       element.tabIndex=reachable?0:-1;
       if(!reachable)element.setAttribute('aria-hidden','true');
       else element.removeAttribute('aria-hidden');
@@ -89,7 +92,7 @@ function bindCompanyMap(onSelect) {
       if(!element){
         element=document.createElement('button');
         element.type='button';
-        element.className='geo-marker'+(clustered?' geo-cluster':'');
+        element.className='geo-marker '+(clustered?'geo-cluster':'geo-single');
         element.onclick=event=>{
           event.stopPropagation();
           const current=markerGroups.find(g=>g.key===group.key);
@@ -107,12 +110,19 @@ function bindCompanyMap(onSelect) {
         };
       }
       const label=clustered?'Предприятий в группе: '+group.firms.length:firm.name;
-      element.title=label;
+      const state = worstTechnicalState(group.firms.map(f=>f.mapState));
+      const description = state ? statuses[state][1] : 'Нет доступного оборудования';
+      element.title = label + ' · ' + description;
       element.setAttribute('aria-label',label);
+      element.setAttribute('aria-description',description);
       element.setAttribute('aria-pressed',String(group.firms.some(f=>f.id===selected?.id)));
-      const icon=clustered?String(group.firms.length):firmLogo(firm);
-      if(element.dataset.icon!==icon){element.innerHTML=icon;element.dataset.icon=icon}
-      map.marker(group.key,group.coords,element,{anchor:'center'});
+      element.dataset.state = state ?? 'neutral';
+      const logo = clustered ? String(group.firms.length) : firmLogo(firm);
+      if(element.dataset.icon!==logo){
+        element.innerHTML = clustered ? logo : pinShape + '<span class="geo-pin-logo">'+logo+'</span>';
+        element.dataset.icon = logo;
+      }
+      map.marker(group.key,group.coords,element,{anchor:clustered?'center':'bottom'});
     }
     map.trimMarkers(keys);
     measure();
@@ -211,10 +221,10 @@ function bindCompanyMap(onSelect) {
   return {
     update(nextRows,selection,open){
       const wasOpen=opened;
-      rows=nextRows;
+      rows=nextRows.map(f=>({...f,mapState:worstTechnicalState(priority.filter(state=>f[state]>0))}));
       selected=selection;
       opened=open;
-      const key=JSON.stringify(rows.filter(hasCoordinates).map(f=>[f.id,f.lat,f.lon,f.name,f.logo]).sort((a,b)=>a[0].localeCompare(b[0])));
+      const key=JSON.stringify(rows.filter(hasCoordinates).map(f=>[f.id,f.lat,f.lon,f.name,f.logo,f.mapState]).sort((a,b)=>a[0].localeCompare(b[0])));
       if(key!==fingerprint){fingerprint=key;refreshMarkers()}
       else for(const group of markerGroups)map.markers.get(group.key)?.getElement().setAttribute('aria-pressed',String(group.firms.some(f=>f.id===selected?.id)));
       if(wasOpen!==opened)updateMode();

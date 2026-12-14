@@ -37,7 +37,7 @@ function go(route) {
   if (activeRoute===route) return render();
   location.hash=route;
 }
-function save(change,message='Сохранено в этом браузере') {
+function save(change,message='') {
   change();
   dirty=false;
   notice=message;
@@ -102,7 +102,7 @@ function render() {
   }
   const configTarget=configTargetFor(page,f,section,tail,id);
   const content=configTarget?configPage(configTarget):page==='workspace'?(f?workspace(f,section,tail,previousRoute):'<div class="shell stack">'+empty('Предприятие недоступно')+link('К доступному рабочему пространству',entryRoute())+'</div>'):page==='enterprises'?companyList():login();
-  app.innerHTML=content+'<p id="feedback" role="status" aria-live="polite">'+esc(notice)+'</p>'+(configTarget||page==='workspace'?'':'<footer class="app-footer">WEB Monitor · v'+VERSION+' · Демонстрационные данные</footer>')+'<dialog id="modal"></dialog>';
+  app.innerHTML=content+'<p id="feedback" role="status" aria-live="polite">'+esc(notice)+'</p>'+(configTarget||page==='workspace'?'':'<footer class="app-footer"><span>WEB Monitor · v'+VERSION+' · Демонстрационные данные</span></footer>')+'<dialog id="modal"></dialog>';
   notice='';
   if(page==='enterprises') bindCompanies();
   app.querySelector('#login')?.addEventListener('submit',e=>{e.preventDefault();const values=formValues(e.target);selectDemoAccount(values.account,!!values.remember);go(entryRoute())});

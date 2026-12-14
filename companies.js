@@ -87,6 +87,7 @@ function drawCompanies() {
   const first=companyTableHeader('name','Предприятие','','',rows.length+' из '+firms.length);
   const headers=cols.map(([key,label,tone,icon])=>companyTableHeader(key,label,icon,tone)).join('');
   list.innerHTML='<div class="tablewrap company-table" style="--company-column-count:'+cols.length+'"><table><thead><tr>'+first+headers+'</tr></thead><tbody><tr class="total">'+cells('Всего',...numbers(total)).slice(4)+companyRows+(!rows.length?'<tr><td colspan="'+(cols.length+1)+'">Нет предприятий по выбранным условиям</td></tr>':'')+'</tbody></table></div>';
+  updateCompanyTableLayout(list);
   list.querySelector('.tablewrap').scrollLeft=scrollLeft;
   document.querySelectorAll('.company-filter-toggle').forEach(el=>el.classList.toggle('active',companyFilter!=='all'));
   document.querySelectorAll('[data-company-filter]').forEach(el=>{el.checked=el.value===companyFilter});
@@ -98,9 +99,21 @@ function drawCompanies() {
   mapReset.title=resetLabel?'Сбросить: '+resetLabel:'Сбросить поиск и фильтр';
   updateCompanySelection(rows);
 }
+function updateCompanyTableLayout(list) {
+  const table = list.querySelector('.company-table');
+  if(!table)return;
+  const columns = table.querySelectorAll('thead th').length - 1;
+  // Leave room for the longest heading together with its sorting indicator.
+  const textWidth = Math.max(215 + columns * 120, columns * 120 / .74);
+  table.classList.toggle('compact-headings',table.clientWidth < textWidth);
+}
+
+let companyTableObserver;
 function bindCompanies() {
   const list=document.querySelector('#company-list');
   if(!list)return;
+  companyTableObserver = new ResizeObserver(()=>updateCompanyTableLayout(list));
+  companyTableObserver.observe(list);
   const mapToggle=document.querySelector('#company-map-toggle');
   const menu=document.querySelector('#company-row-menu');
   const toggleMap=open=>{
@@ -229,6 +242,8 @@ function bindCompanies() {
   drawCompanies();
 }
 function releaseCompanyMap() {
+  companyTableObserver?.disconnect();
+  companyTableObserver = undefined;
   companyMapController?.disconnect();
   companyMapController=undefined;
 }

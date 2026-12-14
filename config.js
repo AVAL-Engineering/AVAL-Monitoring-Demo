@@ -292,7 +292,7 @@ function saveConfig(destination){
       });
       theme();
     }
-    notice='Сохранено в этом браузере';
+    notice='';
     finishConfig(destination);
   }catch(err){
     s.tab=failing;
