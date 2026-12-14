@@ -79,14 +79,14 @@ function drawCompanies() {
   const numbers=f=>cols.map(([k,,tone])=>'<span class="'+(f[k]?tone:'dim')+'">'+(f[k]||'—')+'</span>');
   const total=Object.fromEntries(cols.map(([k])=>[k,rows.reduce((n,f)=>n+f[k],0)]));
   const companyRows=rows.map(f=>{
-    const identity='<a class="company-identity" href="#'+routeFor(f)+'">'+firmLogo(f)+'<span><strong>'+esc(f.name)+'</strong>'+(f.address?'<small>'+esc(f.address)+'</small>':'')+'</span></a>';
+    const identity='<a class="company-identity" href="#'+routeFor(f)+'" title="'+esc(f.name+(f.address?' · '+f.address:''))+'">'+firmLogo(f)+'<span class="company-identity-text"><strong>'+esc(f.name)+'</strong>'+(f.address?'<small>'+esc(f.address)+'</small>':'')+'</span></a>';
     return '<tr data-company-id="'+esc(f.id)+'">'+cells(identity,...numbers(f)).slice(4);
   }).join('');
   const list=document.querySelector('#company-list');
   const scrollLeft=list.querySelector('.tablewrap')?.scrollLeft||0;
   const first=companyTableHeader('name','Предприятие','','',rows.length+' из '+firms.length);
   const headers=cols.map(([key,label,tone,icon])=>companyTableHeader(key,label,icon,tone)).join('');
-  list.innerHTML='<div class="tablewrap company-table" style="--company-column-count:'+cols.length+'"><table><thead><tr>'+first+headers+'</tr></thead><tbody><tr class="total">'+cells('Всего',...numbers(total)).slice(4)+companyRows+(!rows.length?'<tr><td colspan="'+(cols.length+1)+'">Нет предприятий по выбранным условиям</td></tr>':'')+'</tbody></table></div>';
+  list.innerHTML='<div class="tablewrap company-table" style="--company-column-count:'+cols.length+'"><table><colgroup><col class="company-name-column">'+cols.map(()=>'<col>').join('')+'</colgroup><thead><tr>'+first+headers+'</tr></thead><tbody><tr class="total">'+cells('Всего',...numbers(total)).slice(4)+companyRows+(!rows.length?'<tr><td colspan="'+(cols.length+1)+'">Нет предприятий по выбранным условиям</td></tr>':'')+'</tbody></table></div>';
   updateCompanyTableLayout(list);
   list.querySelector('.tablewrap').scrollLeft=scrollLeft;
   document.querySelectorAll('.company-filter-toggle').forEach(el=>el.classList.toggle('active',companyFilter!=='all'));
@@ -102,10 +102,25 @@ function drawCompanies() {
 function updateCompanyTableLayout(list) {
   const table = list.querySelector('.company-table');
   if(!table)return;
-  const columns = table.querySelectorAll('thead th').length - 1;
-  // Leave room for the longest heading together with its sorting indicator.
-  const textWidth = Math.max(215 + columns * 120, columns * 120 / .74);
-  table.classList.toggle('compact-headings',table.clientWidth < textWidth);
+  const nameColumn = table.querySelector('.company-name-column');
+  const columns = nameColumn.parentElement.children.length - 1;
+  const available = table.clientWidth;
+  // Explicit pixel widths keep the name allocation in Chromium's fixed table layout.
+  const textWidth = Math.max(215 + columns * 120, columns * 120 / .70);
+  const compact = columns > 0 && available < textWidth;
+  table.classList.toggle('compact-headings',compact);
+  const nameWidth = compact
+    ? Math.min(420, Math.max(104, Math.floor(available * .48)), Math.max(104,available - columns * 28))
+    : Math.min(available,Math.max(215,Math.floor(available * .30)));
+  nameColumn.style.width = columns ? nameWidth + 'px' : '100%';
+
+  const labels = [...table.querySelectorAll('.company-identity-text')];
+  for(const label of labels)label.classList.remove('company-name-wrap');
+  const wrapped = labels.filter(label=>{
+    const name = label.querySelector('strong');
+    return name.scrollWidth > name.clientWidth;
+  });
+  for(const label of wrapped)label.classList.add('company-name-wrap');
 }
 
 let companyTableObserver;

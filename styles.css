@@ -104,7 +104,6 @@ dialog [role=alert]:empty,#range-error:empty{display:none}
 #company-list{grid-template-columns:minmax(0,1fr);min-width:0}
 .company-table{min-width:0;max-width:100%;overflow-x:auto}
 .company-table table{table-layout:fixed;min-width:1060px}
-.company-table th:first-child{width:30%}
 .company-table td:first-child{white-space:normal;overflow-wrap:anywhere}
 
 .company-table .company-map-selected{background:var(--soft)}
@@ -534,7 +533,6 @@ body{font-size:14px}
 #company-filter-condition button{min-height:28px;padding:3px 8px;border-color:var(--accent);background:var(--soft);color:var(--accent);font-size:12px}
 #company-filter-condition button .ui-icon{width:13px;height:13px}
 .company-table table{min-width:0;width:100%;table-layout:fixed}
-.company-table th:first-child{width:26%}
 .company-table th{padding:0}
 .company-table th:first-child{padding:0}
 .company-table th button{width:100%;min-height:42px;gap:4px;background:none;border:0;border-radius:0;color:inherit;padding:6px;font-size:12px;white-space:nowrap}
@@ -639,11 +637,18 @@ body{font-size:14px}
 .company-page .context-popover button{margin-top:3px}
 .company-table th button .company-column-icon{display:none;line-height:0}
 .company-sort-arrow{flex:none}
-.company-table .company-identity{display:inline-flex;width:fit-content;max-width:100%;gap:9px;align-items:center;vertical-align:middle;color:var(--text);text-decoration:none}
+.company-table .company-identity{display:flex;width:100%;min-width:0;gap:9px;align-items:center;vertical-align:middle;color:var(--text);text-decoration:none}
 .company-identity:hover strong,.company-identity:focus-visible strong{color:var(--accent);text-decoration:underline}
 .company-identity>.logo{flex:none}
-.company-identity>span:not(.logo){display:grid;min-width:0;gap:2px}
-.company-identity small{color:var(--muted);overflow-wrap:anywhere}
+.company-identity-text{flex:1;min-width:0;height:36px;display:flex;flex-direction:column;justify-content:center}
+.company-identity-text strong,.company-identity-text small{display:block;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.company-identity-text small{color:var(--muted)}
+.company-identity-text.company-name-wrap strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;max-height:36px}
+.company-identity-text.company-name-wrap small{display:none}
+.company-table tr[data-company-id]>td{height:52px;padding-block:7px}
+.company-table tr[data-company-id] .company-identity>.logo{max-height:36px}
+.company-table.compact-headings th:first-child button{padding-inline:7px}
+.company-table.compact-headings .company-identity{gap:7px}
 .company-table [data-company-id]{cursor:pointer}
 .company-table [data-company-id]:hover,.company-table .company-selected{background:var(--soft)}
 .company-table .company-selected td:first-child{box-shadow:inset 3px 0 var(--accent)}
@@ -680,7 +685,6 @@ dialog.company-map-dialog{width:100vw;height:100dvh;max-width:none;max-height:no
 .company-map-enter{width:100%;min-height:34px;padding:5px 8px}
 
 .company-table.compact-headings table{min-width:calc(104px + var(--company-column-count,6) * 28px)}
-.company-table.compact-headings th:first-child{width:clamp(104px,33%,190px)}
 .company-table.compact-headings th:not(:first-child) button{padding:5px 1px;min-height:36px;gap:1px}
 .company-table.compact-headings th:not(:first-child) .company-column-label{display:none}
 .company-table.compact-headings th button .company-column-icon{display:inline-flex}
