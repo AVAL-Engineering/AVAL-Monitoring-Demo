@@ -94,8 +94,16 @@ function bindCompanyMap(onSelect) {
           event.stopPropagation();
           const current=markerGroups.find(g=>g.key===group.key);
           if(!current)return;
-          if(clustered)map.move(current.coords,Math.min(17,map.map.getZoom()+2),screenCenter());
-          else onSelect(current.firms[0].id);
+          if(clustered){
+            const points=current.firms.map(f=>map.map.project([f.lon,f.lat]));
+            let separation=Infinity;
+            for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++){
+              const distance=Math.hypot(points[i].x-points[j].x,points[i].y-points[j].y);
+              if(distance>0)separation=Math.min(separation,distance);
+            }
+            const increment=Number.isFinite(separation)?Math.max(1,Math.ceil(Math.log2(52/separation))):3;
+            map.move(current.coords,Math.min(17,map.map.getZoom()+increment),screenCenter());
+          }else onSelect(current.firms[0].id);
         };
       }
       const label=clustered?'Предприятий в группе: '+group.firms.length:firm.name;
