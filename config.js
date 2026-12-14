@@ -35,11 +35,20 @@ function createConfig(target){
 function configPage(target){
   if(!configSession)configSession=createConfig(target);
   const s=configSession,tabs=allowedTabs(s);
-  const title=s.kind==='asset'?'Настройки агрегата · '+s.a.name:s.kind==='firm'?'Настройки предприятия · '+s.f.name:'Личный аккаунт';
+  const isAsset=s.kind==='asset';
+  const title=isAsset?'Настройки агрегата · '+s.a.name:s.kind==='firm'?s.f.name:'Личный аккаунт';
   const tabTitle=tabs.find(([k])=>k===s.tab)?.[1]||'Настройки';
-  const body=s.kind==='asset'?assetSettings(s.f,s.a,s.tab,s.focus):s.kind==='firm'?firmConfigBody(s):accountConfigBody(s);
-  const point=s.kind==='asset'&&s.focus?draftPoints.find(p=>p.id===s.focus):null;
-  return '<div class="configurator'+(s.kind==='asset'?'':' settings-config')+'"><header class="config-top"><div><small>WEB Monitor</small><h1>'+esc(title)+'</h1>'+(point?'<small>Точка: '+esc(point.name||'Новая точка')+'</small>':'')+'</div><div class="row">'+run('Сохранить',()=>saveConfig(),'primary')+run('× Закрыть',()=>requestConfigClose(),'config-close')+'</div></header><div class="config-layout"><nav class="setting-nav" aria-label="Разделы настроек">'+tabs.map(([k,n])=>run(n,()=>switchConfigTab(k),k===s.tab?'active':'',s.kind==='asset'?'':settingIcons[k])).join('')+'</nav><div class="setting-select">'+select('Раздел настроек','config-tab',tabs,s.tab)+'</div><main class="config-main"><form id="config-form" class="panel stack" data-tab="'+s.tab+'" novalidate><h2>'+esc(tabTitle)+'</h2>'+body+'</form></main></div></div>';
+  const body=isAsset?assetSettings(s.f,s.a,s.tab,s.focus):s.kind==='firm'?firmConfigBody(s):accountConfigBody(s);
+  const point=isAsset&&s.focus?draftPoints.find(p=>p.id===s.focus):null;
+  const icon=s.kind==='firm'?firmLogo(s.f):'<span class="logo" aria-hidden="true">'+uiIcon('user')+'</span>';
+  const header=isAsset?
+    '<header class="config-top"><div><small>WEB Monitor</small><h1>'+esc(title)+'</h1>'+(point?'<small>Точка: '+esc(point.name||'Новая точка')+'</small>':'')+'</div><div class="row">'+run('Сохранить',()=>saveConfig(),'primary')+run('× Закрыть',()=>requestConfigClose(),'config-close')+'</div></header>':
+    '<header class="settings-header"><div class="settings-brand">'+icon+'<span>Настройки</span></div><div class="settings-heading"><h1>'+esc(title)+'</h1></div></header>';
+  const navigation='<nav class="setting-nav" aria-label="Разделы настроек">'+tabs.map(([k,n])=>run(n,()=>switchConfigTab(k),k===s.tab?'active':'',isAsset?'':settingIcons[k])).join('')+'</nav>'+
+    '<div class="setting-select">'+select('Раздел настроек','config-tab',tabs,s.tab)+'</div>';
+  const footer=isAsset?'':'<footer class="settings-footer"><button type="submit" class="primary">Сохранить и выйти</button></footer>';
+  return '<div class="configurator'+(isAsset?'':' settings-config')+'">'+header+'<div class="config-layout">'+navigation+
+    '<main class="config-main"><form id="config-form" class="panel stack" data-tab="'+s.tab+'" novalidate><h2>'+esc(tabTitle)+'</h2>'+body+footer+'</form></main></div></div>';
 }
 function firmConfigBody(s){
   const f=s.f,admin=canManageFirm(f);

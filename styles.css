@@ -861,3 +861,19 @@ html,.workspace>main,.workspace>.sidebar,.sidebar-tree,.config-main,.setting-nav
   .settings-config .membership-card>summary{grid-template-columns:28px minmax(0,1fr) minmax(0,auto) 8px}
   .membership-avatar{width:28px;height:28px}
 }
+
+.settings-header{display:grid;grid-template-columns:208px minmax(0,1fr);align-items:center;min-height:80px}
+.settings-brand{display:flex;align-items:center;gap:10px;padding-inline:20px;font-size:18px;font-weight:700}
+.settings-brand .logo{width:40px;height:40px;border-radius:50%;border:1px solid var(--line)}
+.settings-heading{min-width:0;padding-inline:24px}
+.settings-heading h1{width:min(100%,780px);margin-inline:auto;font-size:20px;overflow-wrap:anywhere}
+.settings-config .config-layout>.setting-nav,
+.settings-config .config-layout>.setting-select{background:transparent;border:0}
+.settings-footer{display:flex;justify-content:flex-end;border-top:1px solid var(--line);padding-top:14px}
+@media(max-width:700px){
+  .settings-header{grid-template-columns:auto minmax(0,1fr);min-height:62px}
+  .settings-brand{padding-inline:12px;font-size:15px;gap:8px}
+  .settings-brand .logo{width:30px;height:30px}
+  .settings-heading{padding:8px 12px 8px 0}
+  .settings-heading h1{font-size:16px;text-align:right}
+}
