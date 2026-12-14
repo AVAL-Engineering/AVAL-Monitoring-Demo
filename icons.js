@@ -28,6 +28,7 @@ const iconPaths={
   plus:'<path d="M12 5v14M5 12h14"/>',
   filter:'<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',
   sliders:'<path d="M4 7h4m4 0h8M4 12h9m4 0h3M4 17h2m4 0h10"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="17" r="2"/>',
+  locate:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
   globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
   'firm-add':'<path d="M3 21V5h10v16M13 12h5v9M2 21h19M6 9h4m-4 4h4m-4 4h4M19 2v7m-3.5-3.5h7"/>',
   'arrow-up':'<path d="M12 19V5m-6 6 6-6 6 6"/>',

@@ -1,228 +1,231 @@
 'use strict';
-const companyMapSize={width:1300,height:676};
+
 function companyMapButton(id,label,icon,extra='') {
   return '<button type="button" id="'+id+'" class="company-map-control" aria-label="'+label+'" title="'+label+'" '+extra+'>'+uiIcon(icon)+'</button>';
 }
+
 function companyMapMarkup() {
-  return '<section id="company-map" aria-label="Карта предприятий" hidden>'+
-    '<div class="company-map-viewport" tabindex="0" aria-label="Область карты. В полном режиме используйте стрелки для перемещения и плюс или минус для масштаба.">'+
-      '<div class="company-map-world" aria-hidden="true"></div><div class="company-map-pins"></div>'+
-    '</div>'+
-    '<div class="company-map-top">'+
-      '<div class="company-map-left"><div class="company-map-search">'+
-        searchBox('map-company-search','Поиск на карте','Название или адрес',companySearch)+companyFilterControl('map-company-filter')+
-      '</div>'+companyMapButton('company-map-reset','Сбросить поиск и фильтр','close','data-company-clear hidden')+'</div>'+
-      companyMapButton('company-map-full','На весь экран','maximize')+
-    '</div>'+
+  return '<section id="company-map" data-mode="background" aria-label="Карта предприятий">'+
+    '<div class="geo-canvas" aria-label="Географическая карта"></div><div class="geo-shield" aria-hidden="true"></div>'+
+    '<div class="company-map-top"><div class="company-map-left"><div class="company-map-search">'+
+    searchBox('map-company-search','Поиск на карте','Название или адрес',companySearch)+companyFilterControl('map-company-filter')+
+    '</div>'+companyMapButton('company-map-reset','Сбросить поиск и фильтр','close','data-company-clear hidden')+'</div>'+
+    '<div class="geo-mode-controls">'+
+    context([['auto','Автоматически'],['light','Светлая'],['dark','Тёмная'],['detail','Подробная']].map(([key,title])=>
+      '<label class="company-menu-choice"><input type="radio" name="geo-style" value="'+key+'" '+(key==='auto'?'checked':'')+'>'+title+'</label>'
+    ),'Стиль карты','equipment','company-map-control geo-style-toggle')+
+    companyMapButton('company-map-full','На весь экран','maximize')+'</div></div>'+
     '<div class="company-map-zoom" aria-label="Масштаб карты">'+companyMapButton('company-map-zoom-in','Приблизить','plus')+companyMapButton('company-map-zoom-out','Отдалить','minus')+'</div>'+
-    '<div class="company-map-info" hidden></div>'+
-    '<small class="company-map-note">Демонстрационная подложка · условные маркеры</small>'+
-  '</section>';
+    '<div class="company-map-info" hidden></div><p class="geo-status" role="status"></p>'+geoAttribution()+'</section>';
 }
-function companyMapPoint(f) {
-  return {
-    x:companyMapSize.width*(.03+(f.lon+180)/360*.94),
-    y:companyMapSize.height*(.05+(90-f.lat)/180*.90)
-  };
-}
+
+let rememberedCompanyCamera;
+
 function bindCompanyMap(onSelect) {
   const root=document.querySelector('#company-map');
-  const slot=root.parentElement;
-  const dialog=document.querySelector('.company-map-dialog');
-  const viewport=root.querySelector('.company-map-viewport');
-  const world=root.querySelector('.company-map-world');
-  const pins=root.querySelector('.company-map-pins');
+  const content=document.querySelector('.company-content');
+  const aperture=document.querySelector('#company-map-slot');
   const info=root.querySelector('.company-map-info');
   const fullscreen=root.querySelector('#company-map-full');
-  let markers=[],selected,transform={x:0,y:0,scale:1};
-  let fingerprint='',infoState='',fitScale=1,lastWidth=0,lastHeight=0;
-  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
-  function place() {
-    const {width,height}=companyMapSize;
-    const w=viewport.clientWidth,h=viewport.clientHeight;
-    if(!w||!h)return;
-    const planeWidth=width*transform.scale,planeHeight=height*transform.scale;
-    const limit=(value,area,plane)=>plane<area?(area-plane)/2:clamp(value,area-plane,0);
-    transform.x=limit(transform.x,w,planeWidth);
-    transform.y=limit(transform.y,h,planeHeight);
-    world.style.transform='translate('+transform.x+'px,'+transform.y+'px) scale('+transform.scale+')';
-    const placed=[];
-    for(const marker of markers){
-      const x=transform.x+marker.point.x*transform.scale,y=transform.y+marker.point.y*transform.scale;
-      let position={x,y};
-      if(x>=0&&x<=w&&y>=0&&y<=h) {
-        // Keep nearby pins separately clickable while keeping their visual anchor close.
-        const radius=17;
-        const inside=(px,py)=>px>=radius&&px<=w-radius&&py>=radius&&py<=h-radius;
-        const free=(px,py)=>placed.every(p=>Math.hypot(p.x-px,p.y-py)>=radius*2);
-        const candidates=[[0,0],[0,-36],[36,0],[0,36],[-36,0],[36,-36],[-36,36],[0,72],[72,0],[0,-72],[-72,0]];
-        const offset=candidates.find(([dx,dy])=>inside(x+dx,y+dy)&&free(x+dx,y+dy));
-        if(offset)position={x:x+offset[0],y:y+offset[1]};
-        placed.push(position);
+  const styleControl=root.querySelector('.geo-style-toggle');
+  let rows=[],selected,opened=false,full=false,manualStyle='auto';
+  let rect=null,markerGroups=[],fingerprint='',infoFingerprint='',lastFocus=null;
+  const map=new GeoMap(root.querySelector('.geo-canvas'),root.querySelector('.geo-status'),{
+    ...rememberedCompanyCamera,
+    zoom:rememberedCompanyCamera?.zoom??(innerWidth<600?4.45:ukraineCamera.zoom),
+    padding:{top:0,left:0,right:0,bottom:Math.round(innerHeight*.35)},
+    style:document.documentElement.dataset.theme
+  });
+
+  function activeStyle() {
+    return full&&manualStyle!=='auto'?manualStyle:document.documentElement.dataset.theme;
+  }
+  function measure() {
+    const box=aperture.getBoundingClientRect();
+    rect=full?{left:0,top:0,right:innerWidth,bottom:innerHeight}:{
+      left:Math.max(0,box.left),right:Math.min(innerWidth,box.right),
+      top:Math.min(innerHeight,Math.max(0,box.top)),bottom:Math.min(innerHeight,Math.max(0,box.bottom))
+    };
+    const visible=full||opened&&rect.bottom-rect.top>35;
+    root.classList.toggle('geo-visible',visible);
+    for(const side of ['left','right','top','bottom'])root.style.setProperty('--geo-'+side,rect[side]+'px');
+    for(const group of markerGroups){
+      const element=map.markers.get(group.key)?.getElement();
+      if(!element||!map.map)continue;
+      const point=map.map.project(group.coords);
+      const reachable=visible&&point.x>=rect.left&&point.x<=rect.right&&point.y>=rect.top&&point.y<=rect.bottom;
+      element.tabIndex=reachable?0:-1;
+      if(!reachable)element.setAttribute('aria-hidden','true');
+      else element.removeAttribute('aria-hidden');
+    }
+  }
+  function screenCenter(){
+    measure();
+    const bottom=full?rect.bottom:Math.min(innerHeight,Math.max(rect.bottom,rect.top+innerHeight*.31));
+    return {x:(rect.left+rect.right)/2,y:(rect.top+bottom)/2};
+  }
+  function refreshMarkers(){
+    if(!map.map)return;
+    const radius=map.map.getZoom()<16?42:0;
+    markerGroups=[];
+    for(const firm of rows.filter(hasCoordinates).sort((a,b)=>a.id.localeCompare(b.id))){
+      const coords=[firm.lon,firm.lat];
+      const point=map.map.project(coords);
+      const group=markerGroups.find(group=>Math.hypot(group.point.x-point.x,group.point.y-point.y)<radius);
+      if(group){
+        const count=group.firms.length;
+        group.firms.push(firm);
+        group.coords=group.coords.map((value,i)=>(value*count+coords[i])/(count+1));
+        group.point=map.map.project(group.coords);
+      }else markerGroups.push({firms:[firm],coords,point});
+    }
+    const keys=new Set();
+    for(const group of markerGroups){
+      const [firm]=group.firms;
+      const clustered=group.firms.length>1;
+      group.key=JSON.stringify(group.firms.map(f=>f.id));
+      keys.add(group.key);
+      let element=map.markers.get(group.key)?.getElement();
+      if(!element){
+        element=document.createElement('button');
+        element.type='button';
+        element.className='geo-marker'+(clustered?' geo-cluster':'');
+        element.onclick=event=>{
+          event.stopPropagation();
+          const current=markerGroups.find(g=>g.key===group.key);
+          if(!current)return;
+          if(clustered)map.move(current.coords,Math.min(17,map.map.getZoom()+2),screenCenter());
+          else onSelect(current.firms[0].id);
+        };
       }
-      marker.element.style.left=position.x+'px';
-      marker.element.style.top=position.y+'px';
+      const label=clustered?'Предприятий в группе: '+group.firms.length:firm.name;
+      element.title=label;
+      element.setAttribute('aria-label',label);
+      element.setAttribute('aria-pressed',String(group.firms.some(f=>f.id===selected?.id)));
+      const icon=clustered?String(group.firms.length):firmLogo(firm);
+      if(element.dataset.icon!==icon){element.innerHTML=icon;element.dataset.icon=icon}
+      map.marker(group.key,group.coords,element,{anchor:'center'});
     }
-  }
-  function fit(){
-    const w=viewport.clientWidth,h=viewport.clientHeight;
-    if(!w||!h)return;
-    lastWidth=w;
-    lastHeight=h;
-    const {width,height}=companyMapSize;
-    const points=markers.map(m=>m.point);
-    let centerX=width/2,centerY=height/2;
-    fitScale=Math.max(w/width,h/height);
-    if(points.length){
-      const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
-      const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
-      centerX=(left+right)/2;centerY=(top+bottom)/2;
-      if(right>left)fitScale=Math.min(fitScale,Math.max(30,w-74)/(right-left));
-      if(bottom>top)fitScale=Math.min(fitScale,Math.max(30,h-108)/(bottom-top));
-    }
-    transform={x:w/2-centerX*fitScale,y:h/2-centerY*fitScale,scale:fitScale};
-    place();
-  }
-  function zoom(factor,x=viewport.clientWidth/2,y=viewport.clientHeight/2) {
-    const w=viewport.clientWidth,h=viewport.clientHeight;
-    if(!w||!h)return;
-    const min=Math.min(fitScale,.8*Math.min(w/companyMapSize.width,h/companyMapSize.height));
-    const next=clamp(transform.scale*factor,min,Math.max(fitScale*4,min));
-    const ratio=next/transform.scale;
-    transform={x:x-(x-transform.x)*ratio,y:y-(y-transform.y)*ratio,scale:next};
-    place();
+    map.trimMarkers(keys);
+    measure();
   }
   function updateInfo() {
-    const firm=dialog.open&&selected&&hasCoordinates(selected)?selected:null;
-    const nextKey=firm?JSON.stringify([firm.id,firm.name,firm.address,firm.total,firm.ok,firm.warn,firm.alarm]):'';
-    if(nextKey===infoState)return;
-    infoState=nextKey;
+    const firm=full&&selected&&hasCoordinates(selected)?selected:null;
+    const key=firm?JSON.stringify([firm.id,firm.name,firm.address,firm.total,firm.ok,firm.warn,firm.alarm,firm.logo]):'';
+    if(key===infoFingerprint)return;
+    infoFingerprint=key;
     info.hidden=!firm;
-    root.classList.toggle('with-info',!!firm);
     if(!firm){info.innerHTML='';return}
     const metrics=[['Агрегаты',firm.total,''],['Норма',firm.ok,'ok'],['Предупр.',firm.warn,'warn'],['Аварии',firm.alarm,'danger']];
     info.innerHTML='<div class="company-map-info-heading">'+firmLogo(firm)+'<div><h2>'+esc(firm.name)+'</h2>'+(firm.address?'<small>'+esc(firm.address)+'</small>':'')+'</div>'+
       companyMapButton('company-map-info-close','Снять выделение предприятия','close')+'</div>'+
       '<dl>'+metrics.map(([label,count,tone])=>'<div><dt>'+label+'</dt><dd class="'+tone+'">'+count+'</dd></div>').join('')+'</dl>'+
       link('Перейти на предприятие',routeFor(firm),'button primary company-map-enter');
-    info.querySelector('#company-map-info-close').onclick=()=>{onSelect('');viewport.focus({preventScroll:true})};
-    info.querySelector('a').addEventListener('click',()=>dialog.close());
+    info.querySelector('#company-map-info-close').onclick=()=>{onSelect('');fullscreen.focus({preventScroll:true})};
   }
-  function update(nextRows,selection,open) {
-    selected=selection;
-    const opening=open&&root.hidden;
-    root.hidden=!open;
-    const actual=nextRows.filter(hasCoordinates).sort((a,b)=>a.id.localeCompare(b.id));
-    const key=JSON.stringify(actual.map(f=>[f.id,f.lat,f.lon,f.name]));
-    const changed=key!==fingerprint;
-    if(changed){
-      fingerprint=key;
-      pins.innerHTML=actual.map(f=>'<button type="button" class="company-map-pin" data-map-pin="'+esc(f.id)+'" title="'+esc(f.name)+'" aria-label="'+esc(f.name)+'">'+firmLogo(f)+'</button>').join('');
-      markers=actual.map((f,i)=>({point:companyMapPoint(f),element:pins.children[i]}));
+  function updateMode() {
+    root.dataset.mode=full?'full':opened?'expanded':'background';
+    aperture.classList.toggle('expanded',opened);
+    content.inert=full;
+    const footer=document.querySelector('.app-footer');
+    if(footer)footer.inert=full;
+    root.setAttribute('role',full?'dialog':'region');
+    if(full)root.setAttribute('aria-modal','true');
+    else root.removeAttribute('aria-modal');
+    document.documentElement.classList.toggle('geo-modal-open',full);
+    const canvas=map.map?.getCanvas();
+    if(canvas)canvas.tabIndex=full||opened?0:-1;
+    if(map.map){
+      const touch=matchMedia('(pointer:coarse)').matches;
+      map.map.dragPan[full||opened&&!touch?'enable':'disable']();
     }
-    if(open&&(changed||opening))fit();
-    for(const {element} of markers)element.setAttribute('aria-pressed',String(element.dataset.mapPin===selection?.id));
+    map.map?.scrollZoom[full?'enable':'disable']();
+    map.map?.touchZoomRotate[full?'enable':'disable']();
+    map.map?.touchZoomRotate.disableRotation();
+    fullscreen.setAttribute('aria-label',full?'Выйти из полноэкранного режима':'На весь экран');
+    fullscreen.title=fullscreen.getAttribute('aria-label');
+    fullscreen.innerHTML=uiIcon(full?'minimize':'maximize');
+    map.setStyle(activeStyle());
+    measure();
     updateInfo();
   }
-
-  function focusFirm(id) {
-    const marker=markers.find(({element})=>element.dataset.mapPin===id);
-    if(!marker)return;
-    transform.x=viewport.clientWidth/2-marker.point.x*transform.scale;
-    transform.y=viewport.clientHeight/2-marker.point.y*transform.scale;
-    place();
-    marker.element.focus({preventScroll:true});
+  function setFull(value) {
+    if(full===value)return;
+    if(value)lastFocus=document.activeElement;
+    root.querySelectorAll('details[open]').forEach(details=>details.open=false);
+    document.querySelector('#company-row-menu:popover-open')?.hidePopover();
+    full=value;
+    updateMode();
+    if(value)root.querySelector('#map-company-search').focus({preventScroll:true});
+    else (lastFocus?.isConnected?lastFocus:document.querySelector('#company-map-toggle'))?.focus({preventScroll:true});
   }
 
-  fullscreen.onclick=()=>{
-    if(dialog.open){dialog.close();return}
-    document.querySelectorAll('.company-page details[open]').forEach(d=>d.open=false);
-    dialog.append(root);
-    dialog.showModal();
-    fullscreen.setAttribute('aria-label','Выйти из полноэкранного режима');
-    fullscreen.title='Выйти из полноэкранного режима';
-    fullscreen.innerHTML=uiIcon('minimize');
-    fit();
-    updateInfo();
-    viewport.focus({preventScroll:true});
-  };
-  dialog.addEventListener('close',()=>{
-    if(!slot.isConnected)return;
-    root.querySelectorAll('details[open]').forEach(d=>d.open=false);
-    slot.append(root);
-    fullscreen.setAttribute('aria-label','На весь экран');
-    fullscreen.title='На весь экран';
-    fullscreen.innerHTML=uiIcon('maximize');
-    fit();
-    updateInfo();
-    fullscreen.focus({preventScroll:true});
+  fullscreen.onclick=()=>setFull(!full);
+  root.querySelectorAll('[name=geo-style]').forEach(input=>input.onchange=()=>{
+    manualStyle=input.value;
+    input.closest('details').open=false;
+    styleControl.focus({preventScroll:true});
+    map.setStyle(activeStyle());
   });
-  dialog.addEventListener('keydown',e=>{
-    if(e.key!=='Escape')return;
-    const opened=root.querySelector('details[open]');
-    if(opened){
-      e.preventDefault();e.stopPropagation();
-      opened.open=false;
-      opened.querySelector('summary').focus();
+  root.querySelector('#company-map-zoom-in').onclick=()=>map.map?.zoomIn();
+  root.querySelector('#company-map-zoom-out').onclick=()=>map.map?.zoomOut();
+  root.addEventListener('keydown',event=>{
+    if(!full)return;
+    if(event.key==='Escape'){
+      event.preventDefault();
+      event.stopPropagation();
+      const menu=root.querySelector('details[open]');
+      if(menu){menu.open=false;menu.querySelector('summary').focus()}
+      else setFull(false);
+    }
+    if(event.key==='Tab'){
+      const focusable=[...root.querySelectorAll('button,input,a,summary,[tabindex="0"]')].filter(el=>el.tabIndex>=0&&el.getClientRects().length&&!el.closest('[aria-hidden=true]'));
+      const first=focusable[0],last=focusable.at(-1);
+      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus()}
+      if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}
     }
   });
-  root.querySelector('#company-map-zoom-in').onclick=()=>zoom(1.25);
-  root.querySelector('#company-map-zoom-out').onclick=()=>zoom(.8);
 
-  const pointers=new Map();
-  let suppressClick=false;
-  viewport.onpointerdown=e=>{
-    // Inline touch gestures remain available for scrolling the enterprise page.
-    if(e.button!==0||e.target.closest('button')||(e.pointerType==='touch'&&!dialog.open))return;
-    if(!pointers.size)suppressClick=false;
-    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});
-    viewport.setPointerCapture(e.pointerId);
-  };
-  viewport.onpointermove=e=>{
-    const point=pointers.get(e.pointerId);
-    if(!point)return;
-    const other=[...pointers.entries()].find(([id])=>id!==e.pointerId)?.[1];
-    if(other&&dialog.open){
-      const before=Math.hypot(point.x-other.x,point.y-other.y);
-      const after=Math.hypot(e.clientX-other.x,e.clientY-other.y);
-      const box=viewport.getBoundingClientRect();
-      if(before>0&&after>0)zoom(after/before,(other.x+e.clientX)/2-box.left,(other.y+e.clientY)/2-box.top);
-      suppressClick=true;
-    }else if(suppressClick||Math.hypot(e.clientX-point.startX,e.clientY-point.startY)>5){
-      transform.x+=e.clientX-(suppressClick?point.x:point.startX);
-      transform.y+=e.clientY-(suppressClick?point.y:point.startY);
-      place();
-      suppressClick=true;
-    }
-    point.x=e.clientX;point.y=e.clientY;
-  };
-  viewport.onlostpointercapture=e=>pointers.delete(e.pointerId);
-  viewport.onpointercancel=e=>{pointers.delete(e.pointerId);suppressClick=false};
-  viewport.onclick=e=>{
-    const marker=e.target.closest('[data-map-pin]');
-    if(!marker&&suppressClick){suppressClick=false;return}
-    onSelect(marker?.dataset.mapPin||'');
-    if(marker&&e.detail===0){
-      if(dialog.open)info.querySelector('a')?.focus({preventScroll:true});
-      else pins.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
-    }
-  };
-  viewport.addEventListener('wheel',e=>{
-    if(!dialog.open)return;
-    e.preventDefault();
-    const box=viewport.getBoundingClientRect();
-    zoom(Math.exp(clamp(-e.deltaY*.0015,-.72,.72)),e.clientX-box.left,e.clientY-box.top);
-  },{passive:false});
-  viewport.onkeydown=e=>{
-    if(!dialog.open||e.target!==viewport)return;
-    if(e.key==='+'||e.key==='='){e.preventDefault();zoom(1.25);return}
-    if(e.key==='-'){e.preventDefault();zoom(.8);return}
-    const delta={ArrowLeft:[45,0],ArrowRight:[-45,0],ArrowUp:[0,45],ArrowDown:[0,-45]}[e.key];
-    if(delta){e.preventDefault();transform.x+=delta[0];transform.y+=delta[1];place()}
-  };
-  const observer=new ResizeObserver(()=>{
-    if(viewport.clientWidth!==lastWidth||viewport.clientHeight!==lastHeight)fit();
+  const observer=new ResizeObserver(measure);
+  observer.observe(aperture);
+  const themeObserver=new MutationObserver(()=>map.setStyle(activeStyle()));
+  themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+  window.addEventListener('scroll',measure,{passive:true});
+  window.addEventListener('resize',measure,{passive:true});
+  map.ready.then(ready=>{
+    if(!ready||map.destroyed)return;
+    map.map.on('moveend',refreshMarkers);
+    map.map.on('move',measure);
+    map.map.on('click',()=>onSelect(''));
+    refreshMarkers();
+    updateMode();
   });
-  observer.observe(viewport);
-  return {update,focusFirm,disconnect:()=>observer.disconnect()};
+  return {
+    update(nextRows,selection,open){
+      const wasOpen=opened;
+      rows=nextRows;
+      selected=selection;
+      opened=open;
+      const key=JSON.stringify(rows.filter(hasCoordinates).map(f=>[f.id,f.lat,f.lon,f.name,f.logo]).sort((a,b)=>a[0].localeCompare(b[0])));
+      if(key!==fingerprint){fingerprint=key;refreshMarkers()}
+      else for(const group of markerGroups)map.markers.get(group.key)?.getElement().setAttribute('aria-pressed',String(group.firms.some(f=>f.id===selected?.id)));
+      if(wasOpen!==opened)updateMode();
+      else updateInfo();
+    },
+    focusFirm(id){
+      const firm=rows.find(f=>f.id===id&&hasCoordinates(f));
+      if(firm)map.ready.then(ok=>{
+        if(ok&&!map.destroyed)map.move([firm.lon,firm.lat],Math.max(11,map.map.getZoom()),screenCenter());
+      });
+    },
+    disconnect(){
+      if(map.map)rememberedCompanyCamera={center:map.map.getCenter().toArray(),zoom:map.map.getZoom()};
+      observer.disconnect();
+      themeObserver.disconnect();
+      window.removeEventListener('scroll',measure);
+      window.removeEventListener('resize',measure);
+      document.documentElement.classList.remove('geo-modal-open');
+      map.destroy();
+    }
+  };
 }

@@ -47,7 +47,15 @@ function firmConfigBody(s){
   }
   if(s.tab==='coordinates'){
     if(!admin)return empty('Точные координаты доступны администратору предприятия в демонстрации.');
-    return '<p class="notice">Статичное изображение карты. Положение маркера условное, без географической привязки. Оставьте оба поля пустыми, чтобы скрыть предприятие с карты.</p>'+field('Адрес','address',f.address,'maxlength="160"')+'<div class="form-grid">'+field('Широта','lat',f.lat??'','type="number" min="-90" max="90" step="any"')+field('Долгота','lon',f.lon??'','type="number" min="-180" max="180" step="any"')+'</div><button type="button" id="coordinate-map" class="demo-map coordinate-map" aria-label="Установить условный маркер на схеме"><span id="coordinate-pin" class="map-pin" hidden>●</span></button><button type="button" id="clear-coordinates">Убрать маркер</button>';
+    return field('Адрес','address',f.address,'maxlength="160"')+
+      '<input type="hidden" name="lat" value="'+esc(f.lat??'')+'"><input type="hidden" name="lon" value="'+esc(f.lon??'')+'">'+
+      '<p class="notice">Нажмите на карту, чтобы поставить булавку. Чтобы уточнить место, перетащите её.</p>'+
+      '<div id="coordinate-map" class="geo-picker"><div class="geo-canvas" aria-label="Карта выбора местоположения"></div>'+
+      '<div class="geo-picker-controls">'+companyMapButton('coordinate-locate','Моё местоположение','locate','hidden')+
+      companyMapButton('coordinate-zoom-in','Приблизить','plus')+companyMapButton('coordinate-zoom-out','Отдалить','minus')+'</div>'+
+      '<p class="geo-status" role="status"></p>'+geoAttribution()+'</div>'+
+      '<div class="row geo-picker-actions"><button type="button" id="coordinate-center">Поставить в центре карты</button><button type="button" id="clear-coordinates">Убрать маркер</button><span id="coordinate-message" role="status"></span></div>';
+
   }
   const scopes=scopeChoices(f,s.simScope);
   const demo=currentAccountId!==ownerAccountId?'':'<section class="panel stack"><h2>Демонстрация прав</h2><p class="notice">Режим просмотра локального прототипа, не изменение полномочий аккаунта.</p>'+select('Демо-роль','simRole',roleChoices,s.simRole)+select('Демо-область','simScope',scopes,s.simScope)+'</section>';
@@ -139,22 +147,80 @@ function bindConfigurator(){
   }
   if(s.kind==='firm'&&s.tab==='coordinates'&&s.f.role===3&&!s.f.scope)bindCoordinates(form);
 }
-function bindCoordinates(form){
-  const map=document.querySelector('#coordinate-map'),pin=document.querySelector('#coordinate-pin');
+let coordinateMap;
+function releaseCoordinateMap() {
+  coordinateMap?.destroy();
+  coordinateMap=undefined;
+}
+function bindCoordinates(form) {
+  const root=form.querySelector('#coordinate-map');
+  if(!root)return;
   const lat=form.elements.lat,lon=form.elements.lon;
+  const clear=form.querySelector('#clear-coordinates');
+  const center=form.querySelector('#coordinate-center');
+  const locate=form.querySelector('#coordinate-locate');
+  const message=form.querySelector('#coordinate-message');
+  const current=()=>({lat:lat.value===''?null:Number(lat.value),lon:lon.value===''?null:Number(lon.value)});
+  const saved=current(),hasSaved=hasCoordinates(saved);
+  const map=coordinateMap=new GeoMap(root.querySelector('.geo-canvas'),root.querySelector('.geo-status'),{
+    style:'detail',
+    center:hasSaved?[saved.lon,saved.lat]:ukraineCamera.center,
+    zoom:hasSaved?12:ukraineCamera.zoom
+  });
   function draw(){
-    const f={lat:lat.value===''?null:Number(lat.value),lon:lon.value===''?null:Number(lon.value)};
-    pin.hidden=!hasCoordinates(f);
-    if(!pin.hidden){pin.style.left=(3+(f.lon+180)/360*94)+'%';pin.style.top=(5+(90-f.lat)/180*90)+'%'}
+    const point=current();
+    clear.disabled=!hasCoordinates(point);
+    if(!hasCoordinates(point)){map.trimMarkers(new Set());return}
+    if(!map.map)return;
+    const pin=document.createElement('div');
+    pin.className='geo-location-pin';
+    pin.setAttribute('aria-label','Булавка предприятия');
+    pin.innerHTML=uiIcon('locate');
+    const marker=map.marker('location',[point.lon,point.lat],pin,{draggable:true,anchor:'center'});
+    marker.off('dragend',drag);
+    marker.on('dragend',drag);
   }
-  lat.addEventListener('input',draw);lon.addEventListener('input',draw);
-  map.onclick=e=>{
-    const rect=map.getBoundingClientRect();
-    const x=e.detail?Math.max(0,Math.min(1,((e.clientX-rect.left)/rect.width-.03)/.94)):.5;
-    const y=e.detail?Math.max(0,Math.min(1,((e.clientY-rect.top)/rect.height-.05)/.90)):.5;
-    lat.value=(90-y*180).toFixed(5);lon.value=(x*360-180).toFixed(5);dirty=true;draw();
+  function drag(event){choose(event.target.getLngLat())}
+  function choose(point){
+    lat.value=String(Math.round(point.lat*1e6)/1e6);
+    lon.value=String(Math.round(point.wrap().lng*1e6)/1e6);
+    dirty=true;
+    message.textContent='Местоположение изменено.';
+    draw();
+  }
+  center.disabled=true;
+  center.onclick=()=>{if(map.map)choose(map.map.getCenter())};
+  clear.onclick=()=>{
+    lat.value='';lon.value='';dirty=true;
+    message.textContent='Местоположение удалено.';
+    draw();
   };
-  document.querySelector('#clear-coordinates').onclick=()=>{lat.value=lon.value='';dirty=true;draw()};
+  form.querySelector('#coordinate-zoom-in').onclick=()=>map.map?.zoomIn();
+  form.querySelector('#coordinate-zoom-out').onclick=()=>map.map?.zoomOut();
+  locate.hidden=!navigator.geolocation;
+  locate.disabled=true;
+  locate.onclick=()=>{
+    locate.disabled=true;
+    message.textContent='Определение местоположения…';
+    navigator.geolocation.getCurrentPosition(position=>{
+      if(map.destroyed)return;
+      locate.disabled=false;
+      const {longitude,latitude}=position.coords;
+      map.move([longitude,latitude],13);
+      message.textContent='Местоположение найдено. Установите булавку на карте.';
+    },()=>{
+      if(map.destroyed)return;
+      locate.disabled=false;
+      message.textContent='Геолокация недоступна. Выберите место на карте.';
+    },{timeout:10000,maximumAge:60000});
+  };
+  map.ready.then(ready=>{
+    if(!ready||map.destroyed)return;
+    center.disabled=false;
+    locate.disabled=false;
+    map.map.on('click',event=>choose(event.lngLat));
+    draw();
+  });
   draw();
 }
 function inviteAccount(){

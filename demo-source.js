@@ -24,9 +24,10 @@ function normalizeEventViews(state) {
   }
 }
 
+const demoLocations=[[48.46,35.025],[48.475,35.070],[49.836,24.020],[49.855,24.052],[50.448,30.512],[46.480,30.711]];
 function seed() {
   const now = Date.now();
-  return Array.from({length:4}, (_, i) => {
+  return Array.from({length:demoLocations.length}, (_, i) => {
     const code = String(i + 1).padStart(2,'0');
     const folders = [{id:'f1', name:'Линия 1', parent:''},{id:'f2', name:'Участок 2', parent:'f1'}];
     const devices = Array.from({length:7}, (_, j) => ({
@@ -48,7 +49,7 @@ function seed() {
       id:'e'+p.id, aid:a.id,pid:p.id,state:p.state,active:true,read:false,time:now-1800000
     })));
     events.push({id:'e-old',aid:'a0',pid:'p0',state:'warn',active:false,read:i===1,time:now-86400000});
-    return {id:String(i),name:'Предприятие № '+code,city:'Площадка '+code,address:'Адрес '+code,lat:-39+i*4,lon:-143+i*6,
+    return {id:String(i),name:'Предприятие № '+code,city:'Площадка '+code,address:'Адрес '+code,lat:demoLocations[i][0],lon:demoLocations[i][1],
       folders, assets, devices, assignments, events, users:[], channels:'Журнал', role:3, scope:''};
   });
 }
@@ -67,6 +68,10 @@ function normalizeState(state) {
   }
   state.preferences??={theme:pref('wm-theme','system'),equipment:pref('wm-equipment-mode','auto')};
   for(const f of state.firms) {
+    const original=/^[0-3]$/.test(f.id)?Number(f.id):-1;
+    if(original>=0&&f.lat===-39+original*4&&f.lon===-143+original*6) {
+      [f.lat,f.lon]=demoLocations[original];
+    }
     // Populate the sample address once for the four original demo enterprises.
     if(!state.demoAddressesInitialized&&!f.address&&/^[0-3]$/.test(f.id)) {
       const code=String(Number(f.id)+1).padStart(2,'0');

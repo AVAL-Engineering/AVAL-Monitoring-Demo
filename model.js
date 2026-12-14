@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '0.6.3';
+const VERSION = '0.7';
 const DATA_KEY = 'web-monitor-demo-v2';
 const uid = () => crypto.randomUUID();
 const pref = (key, fallback) => {

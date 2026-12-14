@@ -34,7 +34,7 @@ function companyList() {
   const columns=context([...columnItems,'<button type="button" id="company-columns-reset">Стандартные колонки</button>'],'Настройка колонок','sliders','company-tool');
   const map='<button type="button" class="company-tool '+(companyMapOpen?'active':'')+'" id="company-map-toggle" title="Карта предприятий" aria-label="Карта предприятий" aria-controls="company-map" aria-expanded="'+companyMapOpen+'">'+uiIcon('globe')+'</button>';
   const register=currentAccountId===ownerAccountId?run('Зарегистрировать предприятие',registerFirm,'company-tool primary','firm-add'):'';
-  return '<main class="shell company-page">'+top+'<h1 class="visually-hidden">Предприятия</h1><div class="company-toolbar">'+searchBox('company-search','Поиск предприятия','Название или адрес',companySearch)+companyFilterControl()+columns+map+register+'</div><div id="company-filter-condition"></div><div id="company-map-slot">'+companyMapMarkup()+'</div><div id="company-list"></div><dialog class="company-map-dialog" aria-label="Карта предприятий"></dialog><div id="company-row-menu" class="menu" popover="auto" role="menu" aria-label="Действия с предприятием"></div><p id="company-selection-status" class="visually-hidden" aria-live="polite"></p></main>';
+  return '<main class="shell company-page">'+companyMapMarkup()+'<div class="company-content">'+top+'<h1 class="visually-hidden">Предприятия</h1><div class="company-toolbar">'+searchBox('company-search','Поиск предприятия','Название или адрес',companySearch)+companyFilterControl()+columns+map+register+'</div><div id="company-filter-condition"></div><div id="company-map-slot" aria-hidden="true"></div><div id="company-list"></div></div><div id="company-row-menu" class="menu" popover="auto" role="menu" aria-label="Действия с предприятием"></div><p id="company-selection-status" class="visually-hidden" aria-live="polite"></p></main>';
 }
 function registerFirm() {
   if(currentAccountId!==ownerAccountId)return;
@@ -118,7 +118,7 @@ function bindCompanies() {
     if(!event.target.closest('[data-company-clear]'))return;
     companySearch='';companyFilter='all';
     drawCompanies();
-    const focus=document.querySelector('.company-map-dialog[open] #map-company-search')??document.querySelector('#company-search');
+    const focus=document.querySelector('#company-map[data-mode="full"] #map-company-search')??document.querySelector('#company-search');
     focus.focus({preventScroll:true});
   });
   mapToggle.onclick=()=>toggleMap(!companyMapOpen);
@@ -189,7 +189,7 @@ function bindCompanies() {
       menu.hidePopover();
       if(!companyMapOpen)toggleMap(true);
       companyMapController.focusFirm(firm.id);
-      document.querySelector('#company-map').scrollIntoView({block:'nearest'});
+      document.querySelector('#company-map-slot').scrollIntoView({block:'nearest'});
     });
     if(!menu.matches(':popover-open'))menu.showPopover();
     menu.style.left=Math.max(8,Math.min(x,innerWidth-menu.offsetWidth-8))+'px';

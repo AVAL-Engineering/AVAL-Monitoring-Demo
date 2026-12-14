@@ -79,6 +79,7 @@ function login() {
 }
 function render() {
   releaseCompanyMap();
+  releaseCoordinateMap();
   stopCharts();
   stopCharts=()=>{};
   actions.clear();
