@@ -1,2 +1,9 @@
-# WEB-Monitor-Prototype
-Interactive equipment monitoring UI prototype
+# AVAL-Monitoring-Demo
+
+Интерактивная демонстрация интерфейса системы промышленного вибромониторинга АВАЛ.
+
+**[Открыть веб-демонстрацию](https://aval-engineering.github.io/AVAL-Monitoring-Demo/)**
+
+Демонстрация работает с тестовыми данными и не требует подключения к реальным датчикам. Публикуется через GitHub Pages.
+
+Ранее репозиторий назывался WEB-Monitor-Prototype.
